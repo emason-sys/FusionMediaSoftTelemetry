@@ -1,0 +1,42 @@
+name: terraform
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.12.2"
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff
+
+      - name: terraform init (no backend)
+        run: terraform init -backend=false -input=false
+
+      - name: terraform validate
+        run: terraform validate
+
+      - name: shellcheck
+        run: shellcheck scripts/*.sh
+
+      - name: Block committed secrets and real variable files
+        run: |
+          set -e
+          bad=$(git ls-files | grep -E '(\.tfvars$|\.tfvars\.json$|(^|/)backend\.hcl$|\.tfstate|\.pem$|(^|/)id_(rsa|ed25519|ecdsa)$)' || true)
+          if [ -n "$bad" ]; then
+            echo "These files must not be committed:"; echo "$bad"; exit 1
+          fi
+          if git grep -nE -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' -- . ':!.github/workflows/terraform.yml'; then
+            echo "Private key material found in the repository"; exit 1
+          fi

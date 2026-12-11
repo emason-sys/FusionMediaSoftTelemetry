@@ -1,0 +1,24 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is git-ignored: NEVER commit it.
+
+tenancy_ocid = "ocid1.tenancy.oc1..aaaaaaaaxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+region       = "uk-london-1"
+# home_region = "uk-london-1"   # only if your tenancy home region differs from region
+# oci_config_profile = "DEFAULT"
+
+compartment_name = "fusionmedia"
+
+# Testing: Eric's public key. At handover replace with the external party's key
+# and rebuild the VM (see docs/HANDOVER.md).
+ssh_public_keys = [
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIREPLACE_WITH_YOUR_PUBLIC_KEY eric@laptop",
+]
+
+# Anywhere by default (changing client IPs). Tighten when ranges are known:
+# ssh_allowed_cidrs = ["203.0.113.0/24", "198.51.100.17/32"]
+ssh_allowed_cidrs = ["0.0.0.0/0"]
+
+# Closed until the external party requests something:
+app_tcp_ports = []
+
+budget_amount       = 75
+budget_alert_emails = ["you@example.com"]

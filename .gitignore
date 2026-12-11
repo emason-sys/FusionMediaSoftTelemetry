@@ -1,0 +1,31 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfplan
+tfplan
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Real variable / backend values: NEVER commit these
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+backend.hcl
+!backend.hcl.example
+
+# Keys and credentials
+*.pem
+*.key
+id_*
+!id_*.example
+.oci/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
