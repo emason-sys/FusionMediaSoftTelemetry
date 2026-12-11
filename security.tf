@@ -4,8 +4,11 @@
 # Cloud Guard itself is enabled once per tenancy in the Console (it also creates
 # its own service policy). This only adds a target for the compartment using
 # the Oracle-managed configuration and activity detector recipes.
+# All Cloud Guard calls go to the reporting region (var.cloud_guard_reporting_region).
 
 data "oci_cloud_guard_detector_recipes" "oracle" {
+  provider = oci.cloudguard
+
   count          = var.create_cloud_guard_target ? 1 : 0
   compartment_id = var.tenancy_ocid
 }
@@ -18,6 +21,8 @@ locals {
 }
 
 resource "oci_cloud_guard_target" "compartment" {
+  provider = oci.cloudguard
+
   count = var.create_cloud_guard_target ? 1 : 0
 
   compartment_id       = local.compartment_id

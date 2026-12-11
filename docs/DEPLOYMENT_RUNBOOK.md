@@ -171,6 +171,7 @@ Enabling it in the Console also creates Cloud Guard's own service policy.
 Console: **Identity & Security > Cloud Guard > Enable Cloud Guard**.
 - Policies: accept the suggested policy.
 - Basic information: Reporting region = your **home region**. Leave the default root target in place.
+- If Cloud Guard was already enabled, note its reporting region under **Cloud Guard > Settings**. If it isn't `uk-london-1`, set `cloud_guard_reporting_region` in `terraform.tfvars` (Phase 3).
 - Click **Enable**.
 
 **Check:** Cloud Guard > Overview loads with no "enable" banner. Cloud Guard > Configuration > Detector recipes lists
@@ -341,6 +342,7 @@ budget_alert_emails = ["you@yourdomain.com"]
 | `auto_reboot_after_upgrades` / `auto_reboot_time` | `true` / `04:00` | Patch reboots |
 | `kms_key_protection_mode` | `HSM` | Vault key protection |
 | `create_cloud_guard_target` | `true` | Needs step 1.6 |
+| `cloud_guard_reporting_region` | `""` (= home region) | Cloud Guard > Settings > Reporting region. Cloud Guard only accepts writes there. |
 | `enable_vulnerability_scanning` | `true` | Weekly host scans |
 | `enable_flow_logs` / `log_retention_days` | `true` / `90` | Subnet flow logs |
 | `budget_amount` / `budget_alert_emails` | `75` / `[]` | Budget and alert recipients |
@@ -636,6 +638,7 @@ guards on purpose:
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
+| `404 ... Authorization failed or requested resource not found` on `oci_cloud_guard_target` (CreateTarget) | Cloud Guard write calls only work in its **reporting region**, which differs from where the call went | Find it with `oci cloud-guard configuration get --compartment-id <TENANCY_OCID> --query 'data."reporting-region"' --raw-output`, set `cloud_guard_reporting_region = "<that region>"` in `terraform.tfvars`, then plan and apply. |
 | `Error acquiring the state lock` | An earlier run was interrupted, or someone else is applying | Make sure no one else is running Terraform, then `terraform force-unlock <LOCK_ID>` (the ID is in the error). |
 | `404-NotAuthorizedOrNotFound` creating `oci_identity_policy.services` | Not in the home region, or no `manage policies` | Set `home_region`. See step 1.5. |
 | Instance create fails mentioning the KMS key / `kmsKeyId` | The Block Storage policy hasn't propagated yet | Re-run plan and apply. The policy now exists. |

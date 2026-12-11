@@ -34,7 +34,8 @@ for the first 20). Check with the [OCI cost estimator](https://www.oracle.com/cl
    (an Administrators group member is simplest).
 3. **Cloud Guard enabled** in the tenancy: Console > Identity & Security > Cloud Guard > Enable, reporting region
    your home region. This also creates Cloud Guard's own service policy. If you don't want this, set
-   `create_cloud_guard_target = false`.
+   `create_cloud_guard_target = false`. If its reporting region (Cloud Guard > Settings) isn't your home region, set
+   `cloud_guard_reporting_region`, because Cloud Guard only accepts changes in that region.
 4. **Your values:**
    - Tenancy OCID: Console > Profile menu > Tenancy.
    - Home region: Console > Profile menu > Tenancy (Home Region). If it isn't `uk-london-1`, set `home_region`.

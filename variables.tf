@@ -221,6 +221,12 @@ variable "create_cloud_guard_target" {
   default     = true
 }
 
+variable "cloud_guard_reporting_region" {
+  description = "Cloud Guard reporting region (Cloud Guard > Settings). Cloud Guard writes only work there. Empty = home_region, or region if that is empty too."
+  type        = string
+  default     = ""
+}
+
 variable "enable_vulnerability_scanning" {
   description = "Create a host scan recipe and target for the compartment."
   type        = bool
