@@ -215,7 +215,7 @@ final_message: "FusionMedia hardening complete after $UPTIME seconds"
 # Reboot once so the patched kernel and all settings take effect from a clean boot.
 power_state:
   mode: reboot
-  delay: "+1"
+  delay: 1
   message: "Rebooting after first-boot hardening"
   timeout: 60
   condition: true
