@@ -25,6 +25,7 @@ for the first 20). Check with the [OCI cost estimator](https://www.oracle.com/cl
 
 > **Step-by-step guide:** [docs/DEPLOYMENT_RUNBOOK.md](docs/DEPLOYMENT_RUNBOOK.md) has every command, expected output and fix,
 > from installing the tools to handover and teardown. The sections below are a summary.
+> What was actually done for the first deployment, including incidents: [docs/PROVISIONING_RECORD.md](docs/PROVISIONING_RECORD.md).
 
 ## Prerequisites (one-off, done by Eric)
 

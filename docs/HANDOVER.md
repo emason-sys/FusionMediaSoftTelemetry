@@ -4,31 +4,127 @@ Two parts: what Eric does to hand the VM over, and a guide to send to the extern
 
 ---
 
-## Part A: Eric's handover steps
+## Part A: Eric's handover steps (key swap)
 
-1. **Ask the party for an SSH public key** (ed25519 preferred). Ask for the `.pub` file content only, never a private
-   key. If they send a private key by mistake, tell them to generate a new pair.
-   ```bash
-   ssh-keygen -t ed25519 -C "<name>@<company>"   # they run this; they send ~/.ssh/id_ed25519.pub
-   ```
-2. **Ask whether they have fixed source IP ranges.** If yes, set `ssh_allowed_cidrs` to them. If not, leave
-   `0.0.0.0/0` (key-only SSH, fail2ban and ufw rate limiting still apply) and revisit later.
-3. **Ask which application ports they need**, if any. Keep `app_tcp_ports = []` until they ask.
-4. **Swap the key and rebuild**, so your test key and any test changes are gone:
-   ```bash
-   # terraform.tfvars
-   ssh_public_keys = ["ssh-ed25519 AAAA... their-key"]
+Run everything from WSL, inside `~/projects/FusionMediaSoftTelemetry`, on the `main` branch.
 
-   terraform plan  -replace=oci_core_instance.vm -out tfplan
-   terraform apply tfplan
-   ```
-   The reserved public IP is kept, so the address you give them does not change. The rebuild wipes the boot volume:
-   only do this before they start using the VM.
-   (Alternative without a rebuild: SSH in and replace `~fmadmin/.ssh/authorized_keys` with their key.)
-5. **Verify** that your own key is now refused: `ssh fmadmin@<ip>` should fail with `Permission denied (publickey)`.
-6. **Send them Part B**, filling in the IP, user name and the open ports. Send the IP and user name over a channel
-   you trust, separately from anything public.
-7. **Record** the handover date, the key fingerprint (`ssh-keygen -lf their_key.pub`) and the contact in your notes.
+### A1. Collect from the party
+
+- Their SSH **public** key: the one line from their `.pub` file. Ask for ed25519. If they need to make one:
+  `ssh-keygen -t ed25519 -a 100 -C "<name>@<company>"`, then send `~/.ssh/id_ed25519.pub`.
+  **Never** accept a private key. If one arrives, tell them it's compromised and to generate a new pair.
+- Fixed source IP ranges, if they have any. These go into `ssh_allowed_cidrs`.
+- Inbound application ports they need, if any. These go into `app_tcp_ports`, which is empty by default.
+
+### A2. Validate the key
+
+Save exactly what they sent to a file, then check it:
+```bash
+nano ~/fusionmedia-party.pub          # paste the single line, save (Ctrl+O, Enter, Ctrl+X)
+
+grep -c 'PRIVATE KEY' ~/fusionmedia-party.pub   # must print 0
+grep -c . ~/fusionmedia-party.pub                # must print 1 (one line only)
+ssh-keygen -l -f ~/fusionmedia-party.pub         # must print a fingerprint
+```
+**Good:** `256 SHA256:AbC...xyz name@company (ED25519)`. For RSA, the first number must be **3072 or more**.
+**Reject it if** `grep` finds `PRIVATE KEY`, the file has more than one line, or `ssh-keygen` says `is not a public key file`.
+Note the `SHA256:...` fingerprint. You'll record it in A8.
+
+### A3. Decide whether to keep your own key
+
+**Recommended: remove your key.** The party owns the VM, so your access should go. You still control the network,
+firewall and disk through Terraform and the Console. If you've agreed a support period, you can keep both keys
+for now and remove yours later with the same procedure, but only before they have data on the VM. After that, ask them
+to remove it from `~fmadmin/.ssh/authorized_keys`.
+
+### A4. Update `terraform.tfvars`
+
+```bash
+cp terraform.tfvars terraform.tfvars.bak-$(date +%Y%m%d)      # rollback copy (git-ignored)
+nano terraform.tfvars
+```
+Change `ssh_public_keys` so it holds **only** their key:
+```hcl
+ssh_public_keys = ["ssh-ed25519 AAAA...their key... name@company"]
+```
+To keep both keys (see A3), use `ssh_public_keys = ["<their key>", "<your key>"]`.
+In the same edit, set `ssh_allowed_cidrs` and `app_tcp_ports` if the party gave you ranges or ports.
+
+Check the file:
+```bash
+grep -E '^(ssh_public_keys|ssh_allowed_cidrs|app_tcp_ports)' terraform.tfvars
+```
+
+### A5. Plan the rebuild
+
+Cloud-init only runs on first boot, and the instance deliberately ignores key changes. A rebuild is therefore the
+only way Terraform applies the new key:
+```bash
+git checkout main && git pull
+terraform plan -replace=oci_core_instance.vm -out tfplan
+```
+**Expected:**
+- `oci_core_instance.vm` **must be replaced**.
+- `oci_core_public_ip.vm` **will be updated in-place**, because the reserved IP moves to the new VM.
+- If you changed `ssh_allowed_cidrs` or `app_tcp_ports`, NSG rules are added or removed.
+- The summary should be close to `Plan: 1 to add, 1 to change, 1 to destroy.` (more if NSG rules changed).
+
+**Stop** if anything else is destroyed, especially `oci_kms_*` or `oci_core_public_ip` (they're protected and should error).
+
+### A6. Apply
+
+```bash
+terraform apply tfplan
+```
+This takes 2 to 4 minutes, then you **wait about 10 minutes** for first boot (updates, hardening, one reboot).
+- **Same public IP:** the reserved IP is kept.
+- **The boot volume is wiped.** This is safe only because nothing of theirs is on it yet.
+- **New SSH host key:** clear the old one from your machine, or SSH warns `REMOTE HOST IDENTIFICATION HAS CHANGED`:
+  ```bash
+  ssh-keygen -R "$(terraform output -raw public_ip)"
+  ```
+If a "Failed to save state" / connection reset appears, run `terraform state push errored.tfstate` **before anything else**
+(see `docs/PROVISIONING_RECORD.md`).
+
+### A7. Verify
+
+From your laptop, after about 10 minutes:
+```bash
+IP=$(terraform output -raw public_ip)
+
+# 1. The new VM carries exactly their key (reads the cloud-init the instance booted with):
+oci compute instance get --instance-id "$(terraform output -raw instance_id)" \
+  --query 'data.metadata.user_data' --raw-output | base64 -d | grep -A3 ssh_authorized_keys
+
+# 2. Your key no longer works (if you removed it):
+ssh -i ~/.ssh/fusionmedia_test fmadmin@$IP           # expect: Permission denied (publickey)
+
+# 3. Only the expected ports are open:
+nmap -Pn -T4 --top-ports 1000 $IP                    # expect: 22/tcp open (+ any agreed ports)
+
+# 4. Host key fingerprint to send the party:
+ssh-keyscan -t ed25519 $IP 2>/dev/null | ssh-keygen -lf -
+```
+Then ask the party to log in (`ssh fmadmin@<IP>`) and confirm that it works.
+
+### A8. Send the party their details, and record the handover
+
+Send them **Part B** below with these filled in:
+- **IP address:** `terraform output -raw public_ip`
+- **User:** `fmadmin`
+- **Open ports:** 22, plus any agreed ports
+- **Host key fingerprint:** from A7 step 4. They should check that it matches on first connect.
+
+Use a channel you trust. Record the date, their key fingerprint (A2), the contact, and which keys are authorised.
+Then delete `~/fusionmedia-party.pub` and your `terraform.tfvars.bak-*` once all is well.
+
+### A9. Rollback
+
+| Problem | Fix |
+|---|---|
+| The party can't log in (wrong or garbled key), and they haven't used the VM yet | Get a corrected key and repeat A2 to A7. To regain your own access meanwhile, put your key back (`cp terraform.tfvars.bak-<date> terraform.tfvars`) and repeat A5 to A6. |
+| `apply` failed partway through | Fix the cause and run `terraform plan -out tfplan && terraform apply tfplan`. The reserved IP reattaches when the new instance exists. |
+| The party already has data on the VM and needs a key changed | **Don't** use `-replace`. They edit `~fmadmin/.ssh/authorized_keys` themselves. If nobody can log in, follow "Locked out completely" in `docs/DEPLOYMENT_RUNBOOK.md` Phase 8. |
 
 ### After handover
 
@@ -45,6 +141,7 @@ Two parts: what Eric does to hand the VM over, and a guide to send to the extern
 > **Your server**
 >
 > - Address: `<PUBLIC_IP>` (static)
+> - Server host key fingerprint: `<SHA256:...>` (check it matches the first time you connect)
 > - User: `fmadmin` (has passwordless `sudo`)
 > - Login: SSH key only, with the key you sent us. Passwords and `root` logins are disabled.
 > - Open inbound ports: `22/tcp` (SSH) `<plus any agreed ports>`

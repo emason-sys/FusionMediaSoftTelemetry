@@ -14,6 +14,8 @@ override.tf.json
 # Real variable / backend values: NEVER commit these
 *.tfvars
 *.tfvars.json
+*.tfvars.bak*
+errored.tfstate
 !*.tfvars.example
 backend.hcl
 !backend.hcl.example

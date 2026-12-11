@@ -33,7 +33,7 @@ jobs:
       - name: Block committed secrets and real variable files
         run: |
           set -e
-          bad=$(git ls-files | grep -E '(\.tfvars$|\.tfvars\.json$|(^|/)backend\.hcl$|\.tfstate|\.pem$|(^|/)id_(rsa|ed25519|ecdsa)$)' || true)
+          bad=$(git ls-files | grep -E '(\.tfvars$|\.tfvars\.json$|\.tfvars\.bak|(^|/)backend\.hcl$|\.tfstate|\.pem$|(^|/)id_(rsa|ed25519|ecdsa)$)' || true)
           if [ -n "$bad" ]; then
             echo "These files must not be committed:"; echo "$bad"; exit 1
           fi
