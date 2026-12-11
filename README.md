@@ -23,6 +23,9 @@ direct SSH with keys only, protected by the NSG, ufw rate-limiting and fail2ban.
 **Rough cost:** about $58/month (VM, boot volume, reserved IP; Vault software keys are free, HSM key versions are free
 for the first 20). Check with the [OCI cost estimator](https://www.oracle.com/cloud/costestimator.html) for your currency.
 
+> **Step-by-step guide:** [docs/DEPLOYMENT_RUNBOOK.md](docs/DEPLOYMENT_RUNBOOK.md) has every command, expected output and fix,
+> from installing the tools to handover and teardown. The sections below are a summary.
+
 ## Prerequisites (one-off, done by Eric)
 
 1. **Tools:** Terraform >= 1.12 (native `oci` backend), OCI CLI, `jq`.
